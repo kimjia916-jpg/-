@@ -1,0 +1,281 @@
+import { useState, useRef, useEffect } from "react";
+
+const PRIORITIES = [
+  { label: "높음", value: "high", color: "#C0392B", bg: "#FDEDEC" },
+  { label: "중간", value: "medium", color: "#D35400", bg: "#FEF5E7" },
+  { label: "낮음", value: "low", color: "#1A5276", bg: "#EAF2FF" },
+];
+
+function formatDate(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("ko-KR", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function isOverdue(dateStr) {
+  if (!dateStr) return false;
+  return new Date(dateStr) < new Date(new Date().toDateString());
+}
+
+const initialTodos = [
+  { id: 1, text: "분기별 보고서 작성", priority: "high", dueDate: "2026-03-12", done: false },
+  { id: 2, text: "팀 미팅 준비", priority: "medium", dueDate: "2026-03-10", done: false },
+  { id: 3, text: "이메일 정리", priority: "low", dueDate: "", done: true },
+];
+
+export default function TodoApp() {
+  const [todos, setTodos] = useState(initialTodos);
+  const [text, setText] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [dueDate, setDueDate] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [adding, setAdding] = useState(false);
+  const inputRef = useRef();
+
+  useEffect(() => {
+    if (adding && inputRef.current) inputRef.current.focus();
+  }, [adding]);
+
+  const addTodo = () => {
+    if (!text.trim()) return;
+    setTodos([
+      ...todos,
+      { id: Date.now(), text: text.trim(), priority, dueDate, done: false },
+    ]);
+    setText(""); setPriority("medium"); setDueDate(""); setAdding(false);
+  };
+
+  const toggleDone = (id) =>
+    setTodos(todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+
+  const deleteTodo = (id) => setTodos(todos.filter((t) => t.id !== id));
+
+  const filtered = todos.filter((t) => {
+    if (filter === "active") return !t.done;
+    if (filter === "done") return t.done;
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    const order = { high: 0, medium: 1, low: 2 };
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    return order[a.priority] - order[b.priority];
+  });
+
+  const counts = {
+    all: todos.length,
+    active: todos.filter((t) => !t.done).length,
+    done: todos.filter((t) => t.done).length,
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: "#F7F8FA",
+      fontFamily: "'DM Sans', 'Noto Sans KR', sans-serif",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      padding: "40px 16px 80px",
+    }}>
+      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+
+      {/* Header */}
+      <div style={{ width: "100%", maxWidth: 560, marginBottom: 32 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 4 }}>
+          <span style={{ fontSize: 28, fontWeight: 700, color: "#1A202C", letterSpacing: "-0.5px" }}>
+            할일 관리
+          </span>
+          <span style={{ fontSize: 14, color: "#718096", fontWeight: 500 }}>
+            {counts.active}개 남음
+          </span>
+        </div>
+        <div style={{ height: 3, width: 48, background: "#2B6CB0", borderRadius: 2 }} />
+      </div>
+
+      {/* Filter Tabs */}
+      <div style={{
+        width: "100%", maxWidth: 560,
+        display: "flex", gap: 4, marginBottom: 20,
+        background: "#EDF2F7", borderRadius: 10, padding: 4,
+      }}>
+        {[["all", "전체"], ["active", "진행중"], ["done", "완료"]].map(([key, label]) => (
+          <button key={key} onClick={() => setFilter(key)} style={{
+            flex: 1, padding: "8px 0", border: "none", borderRadius: 7,
+            background: filter === key ? "#fff" : "transparent",
+            color: filter === key ? "#2B6CB0" : "#718096",
+            fontWeight: filter === key ? 700 : 500,
+            fontSize: 13,
+            cursor: "pointer",
+            boxShadow: filter === key ? "0 1px 4px rgba(0,0,0,0.10)" : "none",
+            transition: "all 0.15s",
+            fontFamily: "inherit",
+          }}>
+            {label} <span style={{ opacity: 0.7, fontSize: 11 }}>({counts[key]})</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Todo List */}
+      <div style={{ width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: 10 }}>
+        {sorted.length === 0 && (
+          <div style={{ textAlign: "center", color: "#A0AEC0", padding: "40px 0", fontSize: 14 }}>
+            할일이 없어요 🎉
+          </div>
+        )}
+        {sorted.map((todo) => {
+          const p = PRIORITIES.find((x) => x.value === todo.priority);
+          const overdue = !todo.done && isOverdue(todo.dueDate);
+          return (
+            <div key={todo.id} style={{
+              background: "#fff",
+              borderRadius: 12,
+              padding: "14px 16px",
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 12,
+              boxShadow: "0 1px 4px rgba(26,32,44,0.07)",
+              borderLeft: `4px solid ${todo.done ? "#CBD5E0" : p.color}`,
+              opacity: todo.done ? 0.6 : 1,
+              transition: "opacity 0.2s",
+            }}>
+              {/* Checkbox */}
+              <button onClick={() => toggleDone(todo.id)} style={{
+                width: 22, height: 22, borderRadius: 6,
+                border: `2px solid ${todo.done ? "#CBD5E0" : p.color}`,
+                background: todo.done ? "#EDF2F7" : "#fff",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                cursor: "pointer", flexShrink: 0, marginTop: 1,
+                transition: "all 0.15s",
+              }}>
+                {todo.done && (
+                  <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
+                    <path d="M1 5L4.5 8.5L11 1" stroke="#718096" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                )}
+              </button>
+
+              {/* Content */}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{
+                  fontSize: 15, fontWeight: 500, color: todo.done ? "#A0AEC0" : "#1A202C",
+                  textDecoration: todo.done ? "line-through" : "none",
+                  marginBottom: 5, lineHeight: 1.4,
+                }}>
+                  {todo.text}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{
+                    fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 20,
+                    color: p.color, background: p.bg,
+                  }}>
+                    {p.label}
+                  </span>
+                  {todo.dueDate && (
+                    <span style={{
+                      fontSize: 11, fontWeight: 500,
+                      color: overdue ? "#C0392B" : "#718096",
+                      display: "flex", alignItems: "center", gap: 3,
+                    }}>
+                      {overdue && "⚠️ "}{formatDate(todo.dueDate)}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Delete */}
+              <button onClick={() => deleteTodo(todo.id)} style={{
+                background: "none", border: "none", cursor: "pointer",
+                color: "#CBD5E0", padding: "2px 4px", borderRadius: 4,
+                fontSize: 18, lineHeight: 1,
+                transition: "color 0.15s",
+              }}
+                onMouseEnter={e => e.target.style.color = "#FC8181"}
+                onMouseLeave={e => e.target.style.color = "#CBD5E0"}
+              >×</button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Add Form */}
+      <div style={{ width: "100%", maxWidth: 560, marginTop: 20 }}>
+        {!adding ? (
+          <button onClick={() => setAdding(true)} style={{
+            width: "100%", padding: "14px", border: "2px dashed #CBD5E0",
+            borderRadius: 12, background: "transparent", cursor: "pointer",
+            color: "#A0AEC0", fontWeight: 600, fontSize: 14,
+            transition: "all 0.15s", fontFamily: "inherit",
+          }}
+            onMouseEnter={e => { e.target.style.borderColor = "#2B6CB0"; e.target.style.color = "#2B6CB0"; }}
+            onMouseLeave={e => { e.target.style.borderColor = "#CBD5E0"; e.target.style.color = "#A0AEC0"; }}
+          >
+            + 새 할일 추가
+          </button>
+        ) : (
+          <div style={{
+            background: "#fff", borderRadius: 12, padding: 20,
+            boxShadow: "0 4px 16px rgba(43,108,176,0.12)",
+            border: "1.5px solid #BEE3F8",
+          }}>
+            <input
+              ref={inputRef}
+              value={text}
+              onChange={e => setText(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && addTodo()}
+              placeholder="할일을 입력하세요..."
+              style={{
+                width: "100%", padding: "10px 0", border: "none", borderBottom: "2px solid #EDF2F7",
+                fontSize: 15, color: "#1A202C", outline: "none", marginBottom: 16,
+                fontFamily: "inherit", boxSizing: "border-box",
+                background: "transparent",
+              }}
+              onFocus={e => e.target.style.borderBottomColor = "#2B6CB0"}
+              onBlur={e => e.target.style.borderBottomColor = "#EDF2F7"}
+            />
+            <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
+              {/* Priority */}
+              <div style={{ display: "flex", gap: 6 }}>
+                {PRIORITIES.map(p => (
+                  <button key={p.value} onClick={() => setPriority(p.value)} style={{
+                    padding: "5px 12px", borderRadius: 20, fontSize: 12, fontWeight: 600,
+                    border: `1.5px solid ${priority === p.value ? p.color : "#E2E8F0"}`,
+                    background: priority === p.value ? p.bg : "#fff",
+                    color: priority === p.value ? p.color : "#A0AEC0",
+                    cursor: "pointer", fontFamily: "inherit", transition: "all 0.12s",
+                  }}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {/* Due Date */}
+              <input
+                type="date"
+                value={dueDate}
+                onChange={e => setDueDate(e.target.value)}
+                style={{
+                  padding: "5px 10px", borderRadius: 8, border: "1.5px solid #E2E8F0",
+                  fontSize: 12, color: "#4A5568", outline: "none", fontFamily: "inherit",
+                  cursor: "pointer",
+                }}
+              />
+            </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button onClick={() => setAdding(false)} style={{
+                padding: "8px 18px", borderRadius: 8, border: "1.5px solid #E2E8F0",
+                background: "#fff", color: "#718096", fontWeight: 600, fontSize: 13,
+                cursor: "pointer", fontFamily: "inherit",
+              }}>취소</button>
+              <button onClick={addTodo} style={{
+                padding: "8px 22px", borderRadius: 8, border: "none",
+                background: "#2B6CB0", color: "#fff", fontWeight: 700, fontSize: 13,
+                cursor: "pointer", fontFamily: "inherit",
+                boxShadow: "0 2px 8px rgba(43,108,176,0.25)",
+              }}>추가</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
